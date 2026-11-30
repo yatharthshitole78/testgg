@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#101923" />
+    <meta name="description" content="Jholamanav: a cartoon 3D showdown in a lively Indian vegetable market." />
+    <title>झोला मानव! — Jholamanav</title>
+    <script type="module" crossorigin src="/assets/index-DC5Eopas.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CWMaA7bS.css">
+  </head>
+  <body>
+    <main id="game-root">
+      <div id="game-view" aria-label="3D game world"></div>
+      <div id="vignette" aria-hidden="true"></div>
+      <div id="rotate-prompt" class="rotate-prompt hidden" role="status" aria-live="polite">
+        <div class="rotate-phone" aria-hidden="true"><span>↻</span></div>
+        <div class="rotate-title">TURN YOUR PHONE SIDEWAYS</div>
+        <div class="rotate-copy">Jhola Manav is best played in landscape.</div>
+      </div>
+
+      <header id="hud" class="hud hidden">
+        <div class="hud-brand"><span class="brand-mark">झो</span><span>JHOLA<span class="brand-accent">MANAV</span></span></div>
+        <div class="mission-card">
+          <div id="mission-kicker" class="eyebrow">LEVEL 1 / 3</div>
+          <div id="mission-text">Beat Aloo Topi and collect veggies for health</div>
+          <div class="mission-progress"><span id="mission-progress"></span></div>
+          <div id="boss-health-wrap" class="boss-health-wrap hidden">
+            <div class="boss-health-label"><span id="boss-name">ALOO TOPI · JHOLA MANAV</span><span id="boss-health-text">5 / 5</span></div>
+            <div class="boss-health-track"><span id="boss-health-bar"></span></div>
+            <div id="boss-phase-label" class="boss-phase-label">PHASE 1 · NORMAL</div>
+          </div>
+        </div>
+        <div class="hud-stats">
+          <div><span class="eyebrow">HEALTH · VEGGIES HEAL</span><div class="health-track"><span id="health-bar"></span></div></div>
+          <div class="stat-chip">🥬 <span id="veggie-count">0</span>/3</div>
+        </div>
+        <button id="pause-button" class="icon-button" aria-label="Pause game">Ⅱ</button>
+      </header>
+
+      <div id="hint" class="hint hidden"></div>
+      <div id="toast" class="toast hidden"></div>
+      <div id="dialogue" class="dialogue hidden" role="status" aria-live="polite">
+        <div id="dialogue-speaker" class="dialogue-speaker"></div>
+        <div id="dialogue-text" lang="hi"></div>
+      </div>
+
+      <div id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
+        <div class="touch-dpad">
+          <button data-control="forward" aria-label="Move forward">▲</button>
+          <div><button data-control="left" aria-label="Move left">◀</button><button data-control="back" aria-label="Move back">▼</button><button data-control="right" aria-label="Move right">▶</button></div>
+        </div>
+        <div class="touch-actions">
+          <button data-control="sprint" class="touch-sprint" aria-label="Hold to sprint">RUN</button>
+          <div class="touch-fight-actions">
+            <button data-action="dodge" aria-label="Dodge">DODGE</button>
+            <button data-action="jump" aria-label="Jump">JUMP</button>
+            <button data-action="kick" aria-label="Kick">KICK</button>
+            <button data-action="special" class="touch-special" aria-label="Throw spoon">THROW</button>
+            <button data-action="punch" class="touch-attack" aria-label="Punch">PUNCH</button>
+          </div>
+        </div>
+      </div>
+
+      <section id="main-menu" class="screen">
+        <div class="menu-topline"><span>AN UNREASONABLY LOCAL ADVENTURE</span><span>EST. TODAY · INDIA</span></div>
+        <div class="title-lockup">
+          <div class="title-kicker">THE BAZAAR NEEDS A HERO</div>
+          <h1>झोला <span>मानव!</span></h1>
+          <div class="english-title">JHOLA MANAV <span>✦</span></div>
+        </div>
+        <div class="menu-bottom">
+          <div class="menu-credit">
+            <div>Designed and Created by <strong>Yatharth</strong></div>
+            <div>Creative Head <strong>Neeraj</strong></div>
+            <div class="credit-full">Full credit</div>
+          </div>
+          <div class="menu-actions">
+            <div class="level-picker">
+              <span class="eyebrow">CHOOSE YOUR FIGHT</span>
+              <div class="level-options" role="group" aria-label="Choose a level">
+                <button type="button" data-level="1" aria-label="Level 1: Aloo Topi" aria-pressed="true" class="selected">1</button>
+                <button type="button" data-level="2" aria-label="Level 2: Mirchi Rocket" aria-pressed="false">2</button>
+                <button type="button" data-level="3" aria-label="Level 3: Maharaja Jhola" aria-pressed="false">3</button>
+                <button type="button" data-level="4" aria-label="Level 4: Dhol Jhola" aria-pressed="false">4</button>
+                <button type="button" data-level="5" aria-label="Level 5: Karela Ninja" aria-pressed="false">5</button>
+              </div>
+              <div id="level-preview" class="level-preview">ALOO TOPI · POTATO BOUNCE</div>
+            </div>
+            <button id="play-button" class="primary-button">START LEVEL 1 <span>↗</span></button>
+            <button id="settings-button" class="secondary-button">SETTINGS <span>⚙</span></button>
+            <div class="menu-controls">WASD MOVE · SPACE SPOON SWING · F KICK · Q DODGE · E THROW SPOON · J JUMP</div>
+          </div>
+          <div class="menu-edition">INDIAN VEGGIE BAZAAR<br />5 SELECTABLE JHOLA FIGHTS</div>
+        </div>
+      </section>
+
+      <section id="pause-screen" class="screen compact-screen hidden">
+        <div class="panel-card">
+          <div class="title-kicker">TAKE A BREATHER</div>
+          <h2>PAUSED<span>.</span></h2>
+          <button id="resume-button" class="primary-button">BACK TO THE STREETS <span>↗</span></button>
+          <button id="pause-settings-button" class="secondary-button">SETTINGS <span>⚙</span></button>
+          <button id="home-button" class="text-button">RETURN TO TITLE</button>
+        </div>
+      </section>
+
+      <section id="settings-screen" class="screen compact-screen hidden">
+        <div class="panel-card settings-card">
+          <button id="close-settings" class="close-button" aria-label="Close settings">×</button>
+          <div class="title-kicker">MAKE YOURSELF AT HOME</div>
+          <h2>SETTINGS<span>.</span></h2>
+          <label class="setting-row sound-row"><span><strong>Sound</strong><small>Game audio</small></span><input id="sound-toggle" type="checkbox" class="switch" /></label>
+          <label class="setting-row"><span><strong>Music volume</strong><small>Neighbourhood vibes</small></span><input id="music-volume" type="range" min="0" max="100" step="1" /></label>
+          <label class="setting-row"><span><strong>Sound effects</strong><small>Bonks & pickups</small></span><input id="sfx-volume" type="range" min="0" max="100" step="1" /></label>
+          <label class="setting-row"><span><strong>Graphics</strong><small>Better FPS on older devices</small></span><select id="quality-select"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+          <p class="settings-note">Your preferences are saved on this device.</p>
+        </div>
+      </section>
+
+      <section id="result-screen" class="screen compact-screen hidden">
+        <div class="panel-card result-card">
+          <div id="result-kicker" class="title-kicker">NEIGHBOURHOOD LEGEND</div>
+          <h2 id="result-title">NICE WORK<span>!</span></h2>
+          <p id="result-message">The veggies are safe. The chairs are, well, less scary.</p>
+          <button id="replay-button" class="primary-button">PLAY AGAIN <span>↗</span></button>
+          <button id="result-home-button" class="text-button">BACK TO TITLE</button>
+        </div>
+      </section>
+
+      <div id="loading" class="loading-screen"><div class="loading-logo">झोला मानव!</div><div class="loading-line"><span></span></div><div>GETTING THE BAG READY...</div></div>
+    </main>
+  </body>
+</html>
