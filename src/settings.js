@@ -1,4 +1,5 @@
 const STORAGE_KEY = "jholamanav-settings-v1";
+const APPEARANCE_KEY = "jholamanav-appearance-v1";
 
 const DEFAULTS = {
   soundOn: true,
@@ -33,6 +34,26 @@ export function saveSettings(settings) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   } catch (error) {
     console.warn("Could not save game settings.", error);
+  }
+}
+
+export function loadAppearance(outfits, skins) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(APPEARANCE_KEY) || "{}");
+    const outfit = outfits.some((option) => option.id === saved.outfit) ? saved.outfit : outfits[0].id;
+    const skin = skins.some((option) => option.id === saved.skin) ? saved.skin : skins[0].id;
+    return { outfit, skin };
+  } catch (error) {
+    console.warn("Could not read saved character appearance; using defaults.", error);
+    return { outfit: outfits[0].id, skin: skins[0].id };
+  }
+}
+
+export function saveAppearance(appearance) {
+  try {
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
+  } catch (error) {
+    console.warn("Could not save character appearance.", error);
   }
 }
 

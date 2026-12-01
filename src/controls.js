@@ -11,6 +11,8 @@ const ACTION_MAP = {
   KeyQ: "dodge",
   KeyJ: "jump",
   KeyE: "special",
+  KeyC: "dance",
+  KeyR: "cycleWeapon",
 };
 
 export class Controls {

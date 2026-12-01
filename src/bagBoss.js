@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { createJuteBagMaterial } from "./materials.js";
+import { createJuteBagMaterial, createMarketBagLabelMaterial } from "./materials.js";
 
 const bodyMaterial = createJuteBagMaterial();
+const marketBagLabel = createMarketBagLabelMaterial();
 const threadMaterial = new THREE.MeshStandardMaterial({ color: 0xd7bc8d, roughness: 1 });
 const printRed = new THREE.MeshStandardMaterial({ color: 0xa74936, roughness: 1 });
 const printGreen = new THREE.MeshStandardMaterial({ color: 0x50704a, roughness: 1 });
@@ -49,6 +50,32 @@ function cord(parent, points, radius, material) {
   return mesh;
 }
 
+function makeBagLabelGeometry(style) {
+  const geometry = new THREE.PlaneGeometry(1.44, 1.18, 12, 8);
+  const positions = geometry.attributes.position;
+  for (let index = 0; index < positions.count; index += 1) {
+    const x = positions.getX(index);
+    const y = 1.29 + positions.getY(index);
+    let frontZ;
+    if (style.shape === "round") {
+      frontZ = 0.745;
+    } else if (style.shape === "rocket") {
+      const radius = THREE.MathUtils.clamp((3.795 - y) / 3.35 * 1.48, 0.1, 1.48);
+      frontZ = -0.02 + 0.78 * radius * Math.sqrt(Math.max(0.02, 1 - (x / radius) ** 2));
+    } else if (style.shape === "royal") {
+      frontZ = 0.71;
+    } else if (style.shape === "dhol") {
+      frontZ = 0.72 * 1.38 * Math.sqrt(Math.max(0.02, 1 - (x / 1.38) ** 2));
+    } else {
+      const depth = Math.sqrt(Math.max(0.02, 1 - (x / 1.48) ** 2 - ((y - 2.12) / 1.776) ** 2));
+      frontZ = -0.02 + 1.124 * depth;
+    }
+    positions.setZ(index, frontZ + 0.025);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export class BagBoss {
   constructor(scene, quality) {
     this.scene = scene;
@@ -93,10 +120,28 @@ export class BagBoss {
     this.sack = sack;
     this.bodyVariants = BOSS_STYLES.map((style) => {
       let geometry;
+      let bodyZ = -0.02;
       const mesh = new THREE.Mesh(undefined, this.bodyMaterial);
       if (style.shape === "round") {
-        geometry = new THREE.SphereGeometry(1, 18, 14);
-        mesh.scale.set(1.45, 1.68, 0.72);
+        const toteShape = new THREE.Shape();
+        toteShape.moveTo(-1.16, -1.58);
+        toteShape.quadraticCurveTo(-1.25, -1.58, -1.25, -1.46);
+        toteShape.lineTo(-1.4, 1.38);
+        toteShape.quadraticCurveTo(-1.42, 1.58, -1.22, 1.58);
+        toteShape.lineTo(1.22, 1.58);
+        toteShape.quadraticCurveTo(1.42, 1.58, 1.4, 1.38);
+        toteShape.lineTo(1.25, -1.46);
+        toteShape.quadraticCurveTo(1.25, -1.58, 1.16, -1.58);
+        toteShape.closePath();
+        geometry = new THREE.ExtrudeGeometry(toteShape, {
+          depth: 1.4,
+          bevelEnabled: true,
+          bevelSegments: 2,
+          steps: 1,
+          bevelSize: 0.045,
+          bevelThickness: 0.045,
+        });
+        bodyZ = -0.7;
       } else if (style.shape === "rocket") {
         geometry = new THREE.ConeGeometry(1.48, 3.35, 8);
         mesh.scale.z = 0.78;
@@ -110,7 +155,7 @@ export class BagBoss {
         mesh.scale.set(1, 1.2, 0.76);
       }
       mesh.geometry = geometry;
-      mesh.position.set(0, 2.12, -0.02);
+      mesh.position.set(0, 2.12, bodyZ);
       mesh.visible = false;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -118,14 +163,25 @@ export class BagBoss {
       return mesh;
     });
 
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.105, 7, 24), threadMaterial);
+    this.bodyLabels = BOSS_STYLES.map((style) => {
+      const label = new THREE.Mesh(makeBagLabelGeometry(style), marketBagLabel);
+      label.position.y = 1.29;
+      label.castShadow = false;
+      label.receiveShadow = true;
+      label.visible = false;
+      sack.add(label);
+      return label;
+    });
+
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.105, 7, 24), printRed);
     lip.rotation.x = Math.PI / 2;
     lip.scale.z = 0.57;
     lip.position.set(0, 3.79, -0.02);
     lip.castShadow = true;
     sack.add(lip);
-    cord(sack, [[-0.62, 3.72, -0.12], [-0.82, 4.28, -0.12], [-0.45, 4.61, -0.12], [0, 4.68, -0.12], [0.45, 4.61, -0.12], [0.82, 4.28, -0.12], [0.62, 3.72, -0.12]], 0.12, threadMaterial);
-    cord(sack, [[-0.61, 3.72, 0.28], [-0.78, 4.1, 0.28], [-0.42, 4.36, 0.28], [0, 4.4, 0.28], [0.42, 4.36, 0.28], [0.78, 4.1, 0.28], [0.61, 3.72, 0.28]], 0.065, printRed);
+    cord(sack, [[-0.62, 3.72, -0.12], [-0.82, 4.28, -0.12], [-0.45, 4.61, -0.12], [0, 4.68, -0.12], [0.45, 4.61, -0.12], [0.82, 4.28, -0.12], [0.62, 3.72, -0.12]], 0.12, printGreen);
+    cord(sack, [[-0.61, 3.72, 0.28], [-0.78, 4.1, 0.28], [-0.42, 4.36, 0.28], [0, 4.4, 0.28], [0.42, 4.36, 0.28], [0.78, 4.1, 0.28], [0.61, 3.72, 0.28]], 0.065, printGreen);
+    cord(sack, [[-1.28, 0.52, 0.62], [-0.7, 0.43, 0.71], [0, 0.4, 0.73], [0.7, 0.43, 0.71], [1.28, 0.52, 0.62]], 0.055, printRed);
     for (const side of [-1, 1]) {
       cord(sack, [
         [side * 0.94, 3.7, 0.58],
@@ -134,33 +190,18 @@ export class BagBoss {
         [side * 0.56, 4.3, 0.73],
         [side * 0.4, 4.02, 0.68],
         [side * 0.46, 3.72, 0.58],
-      ], 0.085, threadMaterial);
+      ], 0.085, printGreen);
     }
 
     for (const side of [-1, 1]) {
-      cord(sack, [[side * 1.34, 0.49, 0.7], [side * 1.43, 0.9, 0.72], [side * 1.43, 2, 0.72], [side * 1.34, 3.72, 0.7]], 0.028, threadMaterial);
+      cord(sack, [[side * 1.34, 0.49, 0.7], [side * 1.43, 0.9, 0.72], [side * 1.43, 2, 0.72], [side * 1.34, 3.72, 0.7]], 0.045, printRed);
       for (let y = 0.7; y < 3.6; y += 0.2) {
-        const stitch = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.026, 0.025), printRed);
+        const stitch = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.026, 0.025), threadMaterial);
         stitch.position.set(side * 1.4, y, 0.737);
         stitch.rotation.z = side * 0.48;
         stitch.castShadow = true;
         sack.add(stitch);
       }
-    }
-
-    const printedSeal = new THREE.Mesh(new THREE.CircleGeometry(0.22, 8), printGreen);
-    printedSeal.position.set(0, 1.48, 0.735);
-    printedSeal.scale.set(1.25, 1, 1);
-    sack.add(printedSeal);
-    const sealStitch = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.026, 4, 16), threadMaterial);
-    sealStitch.position.copy(printedSeal.position);
-    sealStitch.scale.set(1.25, 1, 1);
-    sack.add(sealStitch);
-    for (let i = -1; i <= 1; i += 1) {
-      const mark = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.035), i === 0 ? printRed : printGreen);
-      mark.position.set(i * 0.12, 1.48, 0.76);
-      mark.rotation.z = i * 0.18;
-      sack.add(mark);
     }
 
     for (const side of [-1, 1]) {
@@ -306,6 +347,9 @@ export class BagBoss {
     });
     this.bodyVariants.forEach((body, index) => {
       body.visible = index === this.level - 1;
+    });
+    this.bodyLabels.forEach((label, index) => {
+      label.visible = index === this.level - 1;
     });
     const forward = new THREE.Vector3(Math.sin(player.group.rotation.y), 0, Math.cos(player.group.rotation.y));
     this.group.position.copy(player.group.position).addScaledVector(forward, 10);

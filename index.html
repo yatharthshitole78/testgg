@@ -33,7 +33,12 @@
           <div><span class="eyebrow">HEALTH · VEGGIES HEAL</span><div class="health-track"><span id="health-bar"></span></div></div>
           <div class="stat-chip">🥬 <span id="veggie-count">0</span>/3</div>
         </div>
-        <button id="pause-button" class="icon-button" aria-label="Pause game">Ⅱ</button>
+        <div class="hud-actions">
+          <button id="weapon-button" class="icon-button weapon-button" aria-label="Switch weapon (R)" title="Switch weapon">🥄 SPOON</button>
+          <button id="emote-button" class="icon-button emote-button" aria-label="Dance emote (C)" title="Dance and say a line">💃</button>
+          <button id="fullscreen-button" class="icon-button fullscreen-button" aria-label="Enter fullscreen" title="Play fullscreen">⛶</button>
+          <button id="pause-button" class="icon-button" aria-label="Pause game">Ⅱ</button>
+        </div>
       </header>
 
       <div id="hint" class="hint hidden"></div>
@@ -54,8 +59,8 @@
             <button data-action="dodge" aria-label="Dodge">DODGE</button>
             <button data-action="jump" aria-label="Jump">JUMP</button>
             <button data-action="kick" aria-label="Kick">KICK</button>
-            <button data-action="special" class="touch-special" aria-label="Throw spoon">THROW</button>
-            <button data-action="punch" class="touch-attack" aria-label="Punch">PUNCH</button>
+            <button id="special-button" data-action="special" class="touch-special" aria-label="Special weapon attack">THROW</button>
+            <button data-action="punch" class="touch-attack" aria-label="Weapon attack">ATTACK</button>
           </div>
         </div>
       </div>
@@ -74,6 +79,20 @@
             <div class="credit-full">Full credit</div>
           </div>
           <div class="menu-actions">
+            <section class="lobby-customizer" aria-label="Customize Jhola Manav">
+              <div class="customizer-heading">
+                <span class="eyebrow">YOUR MARKET HERO</span>
+                <span class="customizer-prompt">Make your Jhola Manav yours</span>
+              </div>
+              <div class="customizer-row">
+                <span class="customizer-label">OUTFIT</span>
+                <div id="outfit-options" class="customizer-options" role="group" aria-label="Choose an outfit"></div>
+              </div>
+              <div class="customizer-row skin-row">
+                <span class="customizer-label">BAG SKIN</span>
+                <div id="skin-options" class="skin-options" role="group" aria-label="Choose a bag skin"></div>
+              </div>
+            </section>
             <div class="level-picker">
               <span class="eyebrow">CHOOSE YOUR FIGHT</span>
               <div class="level-options" role="group" aria-label="Choose a level">
@@ -87,7 +106,7 @@
             </div>
             <button id="play-button" class="primary-button">START LEVEL 1 <span>↗</span></button>
             <button id="settings-button" class="secondary-button">SETTINGS <span>⚙</span></button>
-            <div class="menu-controls">WASD MOVE · SPACE SPOON SWING · F KICK · Q DODGE · E THROW SPOON · J JUMP</div>
+            <div class="menu-controls">WASD MOVE · R WEAPON · C DANCE · SPACE ATTACK · F KICK · Q DODGE · E SPECIAL · J JUMP</div>
           </div>
           <div class="menu-edition">INDIAN VEGGIE BAZAAR<br />5 SELECTABLE JHOLA FIGHTS</div>
         </div>
@@ -98,6 +117,7 @@
           <div class="title-kicker">TAKE A BREATHER</div>
           <h2>PAUSED<span>.</span></h2>
           <button id="resume-button" class="primary-button">BACK TO THE STREETS <span>↗</span></button>
+          <button id="pause-fullscreen-button" class="secondary-button fullscreen-action">FULLSCREEN <span>⛶</span></button>
           <button id="pause-settings-button" class="secondary-button">SETTINGS <span>⚙</span></button>
           <button id="home-button" class="text-button">RETURN TO TITLE</button>
         </div>

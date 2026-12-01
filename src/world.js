@@ -199,22 +199,15 @@ export class World {
   }
 
   makeMarketStalls() {
-    const produceColors = [0xe85a3b, 0x8dbd4a, 0xd88739, 0xe9c342];
-    const signCanvas = document.createElement("canvas");
-    signCanvas.width = 512;
-    signCanvas.height = 128;
-    const context = signCanvas.getContext("2d");
-    context.fillStyle = "#173b31";
-    context.fillRect(0, 0, signCanvas.width, signCanvas.height);
-    context.fillStyle = "#fff1bd";
-    context.font = "bold 58px sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText("सब्ज़ी मंडी", 256, 64);
-    const signTexture = new THREE.CanvasTexture(signCanvas);
-    signTexture.colorSpace = THREE.SRGBColorSpace;
-    const signMaterial = new THREE.MeshBasicMaterial({ map: signTexture });
-
+    const stallSigns = ["ताज़ी सब्ज़ी", "आलू ₹20", "टमाटर ₹30", "हरी मिर्च"];
+    this.produceCatalog = [
+      { geometry: new THREE.SphereGeometry(0.18, 10, 8), color: 0xe85a3b, scale: [1, 0.88, 0.92] },
+      { geometry: new THREE.SphereGeometry(0.18, 10, 8), color: 0x8dbd4a, scale: [1, 0.92, 1] },
+      { geometry: new THREE.SphereGeometry(0.18, 10, 8), color: 0xd88739, scale: [1.05, 0.74, 0.9] },
+      { geometry: new THREE.ConeGeometry(0.13, 0.4, 8), color: 0xe9a33b, scale: [0.8, 1, 0.8] },
+      { geometry: new THREE.SphereGeometry(0.16, 10, 8), color: 0x765294, scale: [0.78, 1.3, 0.78] },
+      { geometry: new THREE.CylinderGeometry(0.095, 0.095, 0.38, 8), color: 0x527b48, scale: [1, 1, 1] },
+    ].map((item) => ({ ...item, material: material(item.color, 0.78) }));
     [[-10, 0, 0], [10, 0, Math.PI], [-10, -14, 0], [10, -14, Math.PI]].forEach(([x, z, rotation], index) => {
       const stall = new THREE.Group();
       const counter = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.85, 1.4), material(0x966746));
@@ -235,7 +228,23 @@ export class World {
         post.position.set(postX, 1.5, 0);
         stall.add(post);
       }
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), signMaterial);
+      const signCanvas = document.createElement("canvas");
+      signCanvas.width = 512;
+      signCanvas.height = 128;
+      const context = signCanvas.getContext("2d");
+      context.fillStyle = index % 2 ? "#a94735" : "#173b31";
+      context.fillRect(0, 0, signCanvas.width, signCanvas.height);
+      context.fillStyle = "#fff1bd";
+      context.font = "bold 54px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(stallSigns[index], 256, 64, 470);
+      const signTexture = new THREE.CanvasTexture(signCanvas);
+      signTexture.colorSpace = THREE.SRGBColorSpace;
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.4, 0.6),
+        new THREE.MeshBasicMaterial({ map: signTexture }),
+      );
       sign.position.set(0, 2.95, 0.94);
       stall.add(sign);
       for (let crateIndex = 0; crateIndex < 3; crateIndex += 1) {
@@ -244,16 +253,17 @@ export class World {
         crate.castShadow = true;
         stall.add(crate);
         for (let produce = 0; produce < 5; produce += 1) {
-          const vegetable = new THREE.Mesh(
-            new THREE.SphereGeometry(0.18, 8, 6),
-            material(produceColors[(produce + crateIndex + index) % produceColors.length], 0.72),
-          );
+          const item = this.produceItem(produce + crateIndex * 2 + index);
+          const vegetable = new THREE.Mesh(item.geometry, item.material);
           vegetable.position.set(
             crate.position.x - 0.3 + (produce % 3) * 0.28,
             1.5 + Math.floor(produce / 3) * 0.13,
             0.12 + (produce % 2) * 0.3,
           );
-          vegetable.scale.set(1, 0.78, 1);
+          vegetable.scale.set(...item.scale);
+          if (item.geometry.type === "ConeGeometry") vegetable.rotation.z = Math.PI;
+          if (item.geometry.type === "CylinderGeometry") vegetable.rotation.x = Math.PI / 2;
+          if (item.color === 0x765294) vegetable.rotation.z = (produce % 2 ? 1 : -1) * 0.2;
           stall.add(vegetable);
         }
       }
@@ -264,6 +274,10 @@ export class World {
       });
       this.scene.add(stall);
     });
+  }
+
+  produceItem(index) {
+    return this.produceCatalog[index % this.produceCatalog.length];
   }
 
   makeMarketNPCs() {

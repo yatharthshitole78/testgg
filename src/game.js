@@ -7,8 +7,14 @@ import { Controls } from "./controls.js";
 import { Effects } from "./effects.js";
 import { BagBoss } from "./bagBoss.js";
 
+const DANCE_LINES = [
+  { speaker: "झोला मानव", text: "एक ठुमका बाज़ार के नाम!" },
+  { speaker: "सब्ज़ीवाला", text: "अरे वाह! झोला भाई का डांस देखो!" },
+  { speaker: "झोला मानव", text: "ढोल बजाओ, मेरा डांस शुरू!" },
+];
+
 export class Game {
-  constructor({ mount, settings, audio, onHud, onToast, onEnd, onDialogue, initialLevel = 1 }) {
+  constructor({ mount, settings, audio, onHud, onToast, onEnd, onDialogue, onWeaponChange = () => {}, initialLevel = 1, appearance }) {
     this.mount = mount;
     this.settings = settings;
     this.audio = audio;
@@ -16,6 +22,7 @@ export class Game {
     this.onToast = onToast;
     this.onEnd = onEnd;
     this.onDialogue = onDialogue;
+    this.onWeaponChange = onWeaponChange;
     this.running = false;
     this.elapsed = 0;
     this.veggies = 0;
@@ -27,7 +34,9 @@ export class Game {
     this.dialogueTimer = 0;
     this.dialogueActive = false;
     this.dialogueAfter = null;
-    this.actionCooldowns = { punch: 0, kick: 0, jump: 0, dodge: 0, special: 0 };
+    this.emoteDialogueTimer = 0;
+    this.danceLineIndex = 0;
+    this.actionCooldowns = { punch: 0, kick: 0, jump: 0, dodge: 0, special: 0, dance: 0 };
     this.renderer = new THREE.WebGLRenderer({
       antialias: settings.quality !== "low" && !this.isMobile(),
       powerPreference: "high-performance",
@@ -46,7 +55,8 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 140);
     this.qualityConfig = this.getQualitySettings();
     this.world = new World(this.scene, this.qualityConfig);
-    this.player = new Player(this.scene);
+    this.player = new Player(this.scene, appearance);
+    this.onWeaponChange(this.player.weapon);
     this.chairCharacters = new ChairSideCharacters(this.scene, [[3, -7], [-8, -17], [11, 12], [-16, 5]]);
     this.effects = new Effects(this.scene);
     this.boss = new BagBoss(this.scene, this.qualityConfig);
@@ -92,6 +102,54 @@ export class Game {
     this.running = true;
     this.lastTime = performance.now();
     if (!this.levelStarted) this.startLevel(this.selectedLevel);
+  }
+
+  setAppearance(appearance) {
+    this.player.setAppearance(appearance);
+  }
+
+  showLobbyPreview() {
+    this.running = false;
+    this.levelStarted = false;
+    this.dialogueLines = [];
+    this.emoteDialogueTimer = 0;
+    this.dialogueActive = false;
+    this.dialogueAfter = null;
+    this.onDialogue(null);
+    this.boss.deactivate();
+    this.world.resetNPCs();
+    this.player.health = 75;
+    this.player.invulnerable = 0;
+    this.player.dodgeTimer = 0;
+    this.player.jumpTimer = 0;
+    this.player.actionTimer = 0;
+    this.player.action = "";
+    this.player.knockbackTimer = 0;
+    this.player.staggerTimer = 0;
+    this.player.knockbackVelocity.set(0, 0, 0);
+    this.player.dying = false;
+    this.player.body.visible = true;
+    this.player.body.position.y = 0;
+    this.player.body.rotation.set(0, 0, 0);
+    this.player.head.rotation.set(0, 0, 0);
+    for (const limb of [...this.player.arms, ...this.player.legs]) limb.rotation.set(0, 0, 0);
+    this.player.velocity.set(0, 0, 0);
+    this.player.resetSpoon();
+    this.player.shadow.material.opacity = 0.2;
+    this.player.group.position.set(0, 0, 9);
+    this.player.group.rotation.y = 0;
+    this.followCamera.cameraAngle = Math.PI;
+    const portrait = window.innerHeight > window.innerWidth;
+    this.followCamera.distance = portrait ? 10.4 : 7.6;
+    this.followCamera.height = portrait ? 4.2 : 3.8;
+    this.followCamera.update(1, this.player);
+    if (portrait) {
+      this.camera.lookAt(
+        this.player.group.position.x,
+        this.player.group.position.y - 0.05,
+        this.player.group.position.z - 2.4,
+      );
+    }
   }
 
   startLevel(level) {
@@ -174,18 +232,31 @@ export class Game {
 
   attack(action = "punch") {
     if (!this.running || this.dialogueActive || this.player.dying) return;
+    if (action === "cycleWeapon") {
+      const weapon = this.player.cycleWeapon();
+      this.onWeaponChange(weapon);
+      this.onToast(`EQUIPPED ${weapon.label.toUpperCase()}!`);
+      return;
+    }
     if (this.actionCooldowns[action] > 0) {
       this.onToast(`${action.toUpperCase()} IS RECHARGING!`);
       return;
     }
-    const cooldown = { punch: 0.42, kick: 0.68, jump: 0.9, dodge: 1.05, special: 3.8 };
+    const cooldown = { punch: 0.42, kick: 0.68, jump: 0.9, dodge: 1.05, special: 3.8, dance: 4.5 };
     this.actionCooldowns[action] = cooldown[action] ?? 0.42;
+    if (action === "dance") {
+      this.player.startAction("dance");
+      this.emoteDialogueTimer = 2.8;
+      this.onDialogue(DANCE_LINES[this.danceLineIndex]);
+      this.danceLineIndex = (this.danceLineIndex + 1) % DANCE_LINES.length;
+      return;
+    }
     if (action === "dodge" || action === "jump") {
       this.player.startAction(action);
       return;
     }
     if (!this.boss.active) return;
-    if (action === "special") {
+    if (action === "special" && this.player.weapon.id === "spoon") {
       if (!this.player.throwSpoon(this.boss.group)) {
         this.onToast("THE SPOON IS STILL RETURNING!");
         return;
@@ -198,11 +269,14 @@ export class Game {
     const resolvedAction = this.player.startAction(action);
     if (this.boss.active) {
       const attackStats = {
-        punch: { damage: 8, reach: 5.2 },
+        punch: this.player.weapon.attack,
         kick: { damage: 11, reach: 5.1 },
         jumpAttack: { damage: 15, reach: 5.4 },
       };
-      const stats = attackStats[resolvedAction] || attackStats.punch;
+      const stats = action === "special"
+        ? this.player.weapon.special
+        : attackStats[resolvedAction] || attackStats.punch;
+      if (action === "special") this.audio.playEffect("bossWindup");
       const result = this.boss.takeAttack(this.player.group.position, stats.damage, stats.reach);
       if (result) {
         this.player.group.rotation.y = Math.atan2(
@@ -211,7 +285,10 @@ export class Game {
         );
         this.audio.playEffect("bossHit");
         this.effects.burst(this.boss.group.position.clone().add(new THREE.Vector3(0, 3, 0)), "bonk", result === "defeated" ? 22 : 12);
-        this.onToast(result === "defeated" ? "JHOLA MANAV IS DOWN!" : `${resolvedAction.toUpperCase()}! THE BAG STAGGERS!`);
+        const attackName = action === "special"
+          ? `${this.player.weapon.label.toUpperCase()} ${this.player.weapon.id === "rollingPin" ? "BONK" : "SMASH"}`
+          : resolvedAction.toUpperCase();
+        this.onToast(result === "defeated" ? "JHOLA MANAV IS DOWN!" : `${attackName}! THE BAG STAGGERS!`);
         if (result === "defeated") {
           this.audio.playEffect("bossSlam");
           this.onToast(`${this.boss.styleName} IS DOWN! THE MARKET CROWD IS SCATTERING!`);
@@ -225,6 +302,10 @@ export class Game {
   }
 
   update(delta) {
+    if (this.emoteDialogueTimer > 0) {
+      this.emoteDialogueTimer = Math.max(0, this.emoteDialogueTimer - delta);
+      if (this.emoteDialogueTimer === 0 && !this.dialogueActive) this.onDialogue(null);
+    }
     if (this.dialogueActive) {
       this.dialogueTimer -= delta;
       if (this.dialogueTimer <= 0) {
@@ -262,7 +343,11 @@ export class Game {
     const spoonImpact = this.player.update(delta, movement, this.followCamera.cameraAngle);
     this.world.resolvePlayerPosition(this.player.group.position, previousPosition);
     if (spoonImpact && this.boss.active) {
-      const result = this.boss.takeAttack(spoonImpact.position, 28, 4.5);
+      const result = this.boss.takeAttack(
+        spoonImpact.position,
+        this.player.weapon.special.damage,
+        this.player.weapon.special.reach,
+      );
       if (result) {
         this.audio.playEffect("bossHit");
         this.effects.burst(spoonImpact.position, "bonk", result === "defeated" ? 22 : 14);
@@ -375,6 +460,7 @@ export class Game {
   }
 
   startDialogue(lines, after = null) {
+    this.emoteDialogueTimer = 0;
     this.dialogueLines = [...lines];
     this.dialogueAfter = after;
     this.dialogueActive = this.dialogueLines.length > 0;
@@ -413,6 +499,7 @@ export class Game {
     this.dialogueTimer = 0;
     this.dialogueActive = false;
     this.dialogueAfter = null;
+    this.emoteDialogueTimer = 0;
     this.onDialogue(null);
     for (const action of Object.keys(this.actionCooldowns)) this.actionCooldowns[action] = 0;
     this.player.health = 75;

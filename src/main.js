@@ -1,7 +1,8 @@
 import "./../style.css";
 import { Game } from "./game.js";
 import { AudioManager } from "./audio.js";
-import { loadSettings, saveSettings } from "./settings.js";
+import { PLAYER_OUTFITS, PLAYER_SKINS } from "./player.js";
+import { loadAppearance, loadSettings, saveAppearance, saveSettings } from "./settings.js";
 
 const $ = (selector) => document.querySelector(selector);
 const elements = {
@@ -22,6 +23,7 @@ const elements = {
 let settings = loadSettings();
 let game = null;
 let selectedLevel = 1;
+let appearance = loadAppearance(PLAYER_OUTFITS, PLAYER_SKINS);
 const LEVEL_PREVIEWS = [
   "ALOO TOPI · POTATO BOUNCE",
   "MIRCHI ROCKET · SPICY SNEEZE",
@@ -72,8 +74,62 @@ function selectLevel(level) {
   $("#play-button").textContent = `START LEVEL ${selectedLevel}  ↗`;
 }
 
+function renderAppearanceOptions() {
+  const outfitOptions = $("#outfit-options");
+  const skinOptions = $("#skin-options");
+  outfitOptions.replaceChildren();
+  skinOptions.replaceChildren();
+  for (const outfit of PLAYER_OUTFITS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "outfit-option";
+    button.dataset.outfit = outfit.id;
+    button.textContent = outfit.label;
+    button.setAttribute("aria-label", `Choose ${outfit.label}`);
+    outfitOptions.append(button);
+  }
+  for (const skin of PLAYER_SKINS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "skin-option";
+    button.dataset.skin = skin.id;
+    button.style.setProperty("--skin-swatch", skin.color);
+    button.title = `${skin.label} bag skin`;
+    button.setAttribute("aria-label", `Choose ${skin.label} bag skin`);
+    skinOptions.append(button);
+  }
+  updateAppearanceOptions();
+}
+
+function updateAppearanceOptions() {
+  document.querySelectorAll("[data-outfit]").forEach((button) => {
+    const selected = button.dataset.outfit === appearance.outfit;
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  document.querySelectorAll("[data-skin]").forEach((button) => {
+    const selected = button.dataset.skin === appearance.skin;
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+}
+
+function updateWeaponControls(weapon) {
+  const shortName = weapon.id === "rollingPin" ? "ROLL" : weapon.id.toUpperCase();
+  const specialName = weapon.id === "spoon" ? "THROW" : weapon.id === "wok" ? "SMASH" : "BONK";
+  const button = $("#weapon-button");
+  button.textContent = `${weapon.icon} ${shortName}`;
+  button.title = `Current weapon: ${weapon.label}. Press R or tap to switch.`;
+  button.setAttribute("aria-label", `Switch weapon. Current weapon: ${weapon.label}`);
+  $("#special-button").textContent = specialName;
+  $("#special-button").setAttribute("aria-label", `${specialName.toLowerCase()} with ${weapon.label}`);
+}
+
 function syncMobileOrientation() {
   const isTouchDevice = matchMedia("(pointer: coarse)").matches;
+  if (!document.body.classList.contains("game-playing") && game && !game.running) {
+    game.showLobbyPreview();
+  }
   const needsLandscape = document.body.classList.contains("game-playing") &&
     isTouchDevice &&
     matchMedia("(orientation: portrait)").matches;
@@ -141,26 +197,11 @@ function updateHud({ health, veggies, level = 1, maxLevels = 5, bossStyle = "ALO
 function startGame() {
   stopDialogueVoice();
   if (!game) {
-    game = new Game({
-      mount: $("#game-view"),
-      settings,
-      audio,
-      initialLevel: selectedLevel,
-      onHud: updateHud,
-      onToast: showToast,
-      onEnd: endGame,
-      onDialogue: (line) => {
-        show(elements.dialogue, Boolean(line));
-        if (line) {
-          elements.dialogueSpeaker.textContent = line.speaker;
-          elements.dialogueText.textContent = line.text;
-          speakDialogue(line);
-        }
-      },
-    });
+    game = createGame();
   } else {
     game.reset(selectedLevel);
   }
+  game.setAppearance(appearance);
   ending = false;
   document.body.classList.add("game-playing");
   show(elements.menu, false);
@@ -171,12 +212,61 @@ function startGame() {
   show(elements.touchControls, matchMedia("(pointer: coarse)").matches);
   show(elements.hint, true);
   elements.hint.textContent = matchMedia("(pointer: coarse)").matches
-    ? "D-pad move · SPOON SWING / KICK · DODGE · JUMP then attack · THROW SPOON · RUN"
-    : "WASD move · Space spoon swing · F kick · Q dodge · J jump · E throw spoon · Shift sprint";
+    ? "D-pad move · WEAPON cycles · DANCE speaks · attack / dodge / jump / special · RUN"
+    : "WASD move · R switch weapon · C dance + dialogue · Space attack · F kick · Q dodge · J jump · E special · Shift sprint";
   game.start();
   requestLandscape();
   syncMobileOrientation();
   audio.unlock().catch((error) => console.warn("Audio could not start.", error));
+}
+
+function createGame() {
+  return new Game({
+    mount: $("#game-view"),
+    settings,
+    audio,
+    initialLevel: selectedLevel,
+    appearance,
+    onHud: updateHud,
+    onToast: showToast,
+    onEnd: endGame,
+    onWeaponChange: updateWeaponControls,
+    onDialogue: (line) => {
+      show(elements.dialogue, Boolean(line));
+      if (line) {
+        elements.dialogueSpeaker.textContent = line.speaker;
+        elements.dialogueText.textContent = line.text;
+        speakDialogue(line);
+      }
+    },
+  });
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+    if (typeof $("#game-root").requestFullscreen !== "function") {
+      throw new Error("Fullscreen is not supported by this browser.");
+    }
+    await $("#game-root").requestFullscreen({ navigationUI: "hide" });
+  } catch (error) {
+    console.warn("Could not change fullscreen mode.", error);
+    showToast("Fullscreen is not available in this browser.");
+  }
+}
+
+function updateFullscreenButtons() {
+  const fullscreen = Boolean(document.fullscreenElement);
+  const button = $("#fullscreen-button");
+  button.textContent = fullscreen ? "×" : "⛶";
+  button.setAttribute("aria-label", fullscreen ? "Exit fullscreen" : "Enter fullscreen");
+  button.title = fullscreen ? "Exit fullscreen" : "Play fullscreen";
+  $("#pause-fullscreen-button").innerHTML = fullscreen
+    ? 'EXIT FULLSCREEN <span>×</span>'
+    : 'FULLSCREEN <span>⛶</span>';
 }
 
 function pauseGame() {
@@ -238,6 +328,11 @@ document.querySelectorAll("[data-level]").forEach((button) => {
 $("#play-button").addEventListener("click", startGame);
 $("#settings-button").addEventListener("click", () => openSettings("menu"));
 $("#pause-button").addEventListener("click", pauseGame);
+$("#weapon-button").addEventListener("click", () => game?.attack("cycleWeapon"));
+$("#emote-button").addEventListener("click", () => game?.attack("dance"));
+$("#fullscreen-button").addEventListener("click", toggleFullscreen);
+$("#pause-fullscreen-button").addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", updateFullscreenButtons);
 $("#resume-button").addEventListener("click", () => {
   show(elements.pause, false);
   show(elements.hint, true);
@@ -259,16 +354,37 @@ $("#home-button").addEventListener("click", () => {
   show(elements.touchControls, false);
   show(elements.menu, true);
   game.pause();
+  game.showLobbyPreview();
 });
 $("#replay-button").addEventListener("click", startGame);
 $("#result-home-button").addEventListener("click", () => {
   show(elements.result, false);
   show(elements.menu, true);
+  game.showLobbyPreview();
+});
+$("#outfit-options").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-outfit]");
+  if (!button) return;
+  appearance = { ...appearance, outfit: button.dataset.outfit };
+  saveAppearance(appearance);
+  updateAppearanceOptions();
+  game?.setAppearance(appearance);
+});
+$("#skin-options").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-skin]");
+  if (!button) return;
+  appearance = { ...appearance, skin: button.dataset.skin };
+  saveAppearance(appearance);
+  updateAppearanceOptions();
+  game?.setAppearance(appearance);
 });
 $("#sound-toggle").addEventListener("change", (event) => setSetting("soundOn", event.target.checked));
 $("#music-volume").addEventListener("input", (event) => setSetting("musicVolume", Number(event.target.value)));
 $("#sfx-volume").addEventListener("input", (event) => setSetting("sfxVolume", Number(event.target.value)));
 $("#quality-select").addEventListener("change", (event) => setSetting("quality", event.target.value));
+renderAppearanceOptions();
+game = createGame();
+game.showLobbyPreview();
 document.addEventListener("keydown", (event) => {
   if (event.code === "Escape" && game?.running) pauseGame();
 });

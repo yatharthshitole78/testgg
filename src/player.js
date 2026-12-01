@@ -12,6 +12,37 @@ const spoonMetal = new THREE.MeshStandardMaterial({
   color: 0xe7f4f6, emissive: 0x26373c, metalness: 0.35, roughness: 0.3,
 });
 const spoonShadow = new THREE.MeshStandardMaterial({ color: 0x8797a0, metalness: 0.3, roughness: 0.42 });
+const panInterior = new THREE.MeshStandardMaterial({ color: 0x35413d, roughness: 0.72 });
+const rollingPinWood = new THREE.MeshStandardMaterial({ color: 0xa86d36, roughness: 0.86 });
+const rollingPinHandle = new THREE.MeshStandardMaterial({ color: 0xd5a45e, roughness: 0.86 });
+
+export const PLAYER_WEAPONS = [
+  {
+    id: "spoon", label: "Spoon", icon: "🥄", attack: { damage: 8, reach: 5.2 },
+    special: { damage: 28, reach: 4.5 },
+  },
+  {
+    id: "wok", label: "Wok Pan", icon: "🍳", attack: { damage: 11, reach: 5.3 },
+    special: { damage: 22, reach: 5.7 },
+  },
+  {
+    id: "rollingPin", label: "Rolling Pin", icon: "🪵", attack: { damage: 13, reach: 5.1 },
+    special: { damage: 24, reach: 5.3 },
+  },
+];
+
+export const PLAYER_SKINS = [
+  { id: "jute", label: "Jute", color: "#b9834b", light: "#d29a5c", dark: "#a86e3d" },
+  { id: "haldi", label: "Haldi", color: "#bb7837", light: "#e1a94d", dark: "#8e522e" },
+  { id: "neel", label: "Neel", color: "#4f8198", light: "#8fbac1", dark: "#355968" },
+  { id: "hari", label: "Hari", color: "#63845a", light: "#9bb271", dark: "#405a3c" },
+];
+
+export const PLAYER_OUTFITS = [
+  { id: "kurta", label: "Mandi kurta", color: "#2f7860", trim: "#e4c15c", width: 0.55 },
+  { id: "vest", label: "Bandhani vest", color: "#bb4839", trim: "#f0d17b", width: 0.43 },
+  { id: "festive", label: "Bazaar festive", color: "#d39b35", trim: "#3d7760", width: 0.6 },
+];
 
 function box(parent, material, position, size, rotationZ = 0) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
@@ -41,7 +72,7 @@ function printArrow(parent, x, y, z) {
 }
 
 export class Player {
-  constructor(scene) {
+  constructor(scene, appearance = {}) {
     this.group = new THREE.Group();
     this.group.position.set(0, 0, 12);
     this.scene = scene;
@@ -66,7 +97,14 @@ export class Player {
     this.spoonFlight = null;
     this.walkTime = 0;
     this.velocity = new THREE.Vector3();
+    this.cardboard = cardboard.clone();
+    this.lightCardboard = lightCardboard.clone();
+    this.darkCardboard = darkCardboard.clone();
+    this.outfitMaterial = new THREE.MeshStandardMaterial({ roughness: 0.86 });
+    this.outfitTrim = new THREE.MeshStandardMaterial({ roughness: 0.86 });
     this.makeBody();
+    this.setAppearance(appearance);
+    this.setWeapon("spoon");
     scene.add(this.group);
   }
 
@@ -74,7 +112,7 @@ export class Player {
     this.body = new THREE.Group();
     this.group.add(this.body);
 
-    box(this.body, cardboard, [0, 1.13, -0.01], [0.7, 0.8, 0.54]);
+    box(this.body, this.cardboard, [0, 1.13, -0.01], [0.7, 0.8, 0.54]);
     box(this.body, packingTape, [0, 1.52, 0.265], [0.66, 0.075, 0.025]);
     for (const x of [-0.31, 0.31]) {
       box(this.body, packingTape, [x, 1.14, 0.265], [0.045, 0.68, 0.025]);
@@ -86,19 +124,28 @@ export class Player {
     printArrow(this.body, 0.075, 1.09, 0.302);
     box(this.body, ink, [0, 0.92, 0.299], [0.23, 0.025, 0.016]);
 
+    this.outfitGroup = new THREE.Group();
+    const tunic = box(this.outfitGroup, this.outfitMaterial, [0, 1.16, 0.315], [0.55, 0.62, 0.035]);
+    this.outfitTrimMesh = box(this.outfitGroup, this.outfitTrim, [0, 1.46, 0.338], [0.55, 0.055, 0.012]);
+    for (const x of [-0.12, 0, 0.12]) {
+      oval(this.outfitGroup, this.outfitTrim, [x, 1.25, 0.339], [0.025, 0.025, 0.012]);
+    }
+    this.body.add(this.outfitGroup);
+    this.outfitMeshes = { tunic, trim: this.outfitTrimMesh };
+
     this.head = new THREE.Group();
     this.head.position.set(0, 1.99, 0.015);
     this.body.add(this.head);
-    box(this.head, lightCardboard, [0, 0.1, 0], [0.9, 0.82, 0.76]);
+    box(this.head, this.lightCardboard, [0, 0.1, 0], [0.9, 0.82, 0.76]);
     box(this.head, packingTape, [0, 0.526, 0], [0.14, 0.018, 0.78]);
     box(this.head, packingTape, [0, 0.48, 0.392], [0.13, 0.11, 0.018]);
 
     for (const side of [-1, 1]) {
       oval(this.head, eyes, [side * 0.17, 0.17, 0.394], [0.12, 0.14, 0.035]);
       oval(this.head, pupils, [side * 0.15, 0.155, 0.424], [0.052, 0.075, 0.021]);
-      box(this.head, darkCardboard, [side * 0.165, 0.345, 0.4], [0.33, 0.075, 0.06], -side * 0.35);
+      box(this.head, this.darkCardboard, [side * 0.165, 0.345, 0.4], [0.33, 0.075, 0.06], -side * 0.35);
     }
-    box(this.head, darkCardboard, [0, 0.005, 0.397], [0.075, 0.1, 0.08]);
+    box(this.head, this.darkCardboard, [0, 0.005, 0.397], [0.075, 0.1, 0.08]);
     box(this.head, ink, [-0.055, -0.14, 0.405], [0.12, 0.035, 0.035], -0.32);
     box(this.head, ink, [0.055, -0.14, 0.405], [0.12, 0.035, 0.035], 0.32);
 
@@ -106,10 +153,10 @@ export class Player {
     for (const x of [-0.22, 0.22]) {
       const leg = new THREE.Group();
       leg.position.set(x, 0.83, 0);
-      box(leg, cardboard, [0, -0.19, 0], [0.25, 0.4, 0.3]);
-      box(leg, darkCardboard, [0, -0.54, 0], [0.29, 0.36, 0.32]);
+      box(leg, this.cardboard, [0, -0.19, 0], [0.25, 0.4, 0.3]);
+      box(leg, this.darkCardboard, [0, -0.54, 0], [0.29, 0.36, 0.32]);
       box(leg, packingTape, [0, -0.42, 0.166], [0.2, 0.055, 0.018]);
-      box(leg, lightCardboard, [0, -0.75, 0.075], [0.37, 0.16, 0.46]);
+      box(leg, this.lightCardboard, [0, -0.75, 0.075], [0.37, 0.16, 0.46]);
       this.body.add(leg);
       this.legs.push(leg);
     }
@@ -118,11 +165,11 @@ export class Player {
     for (const side of [-1, 1]) {
       const arm = new THREE.Group();
       arm.position.set(side * 0.47, 1.48, 0);
-      box(arm, cardboard, [side * 0.12, -0.18, 0], [0.28, 0.42, 0.32], -side * 0.08);
-      box(arm, darkCardboard, [side * 0.33, -0.49, 0.02], [0.31, 0.39, 0.34], side * 0.1);
+      box(arm, this.cardboard, [side * 0.12, -0.18, 0], [0.28, 0.42, 0.32], -side * 0.08);
+      box(arm, this.darkCardboard, [side * 0.33, -0.49, 0.02], [0.31, 0.39, 0.34], side * 0.1);
       box(arm, packingTape, [side * 0.33, -0.39, 0.196], [0.27, 0.06, 0.018]);
-      box(arm, lightCardboard, [side * 0.38, -0.75, 0.08], [0.29, 0.24, 0.3]);
-      box(arm, cardboard, [side * 0.54, -0.77, 0.17], [0.16, 0.17, 0.16], -side * 0.2);
+      box(arm, this.lightCardboard, [side * 0.38, -0.75, 0.08], [0.29, 0.24, 0.3]);
+      box(arm, this.cardboard, [side * 0.54, -0.77, 0.17], [0.16, 0.17, 0.16], -side * 0.2);
       this.body.add(arm);
       this.arms.push(arm);
     }
@@ -145,6 +192,36 @@ export class Player {
     });
     this.arms[1].add(this.spoon);
 
+    this.wokPan = new THREE.Group();
+    const panHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.68, 8), spoonMetal);
+    panHandle.position.y = 0.34;
+    const panBody = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.25, 0.16, 16), spoonMetal);
+    panBody.position.y = 0.77;
+    const panBase = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.25, 0.025, 16), panInterior);
+    panBase.position.y = 0.865;
+    const panRim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 7, 18), spoonMetal);
+    panRim.rotation.x = Math.PI / 2;
+    panRim.position.y = 0.86;
+    this.wokPan.add(panHandle, panBody, panBase, panRim);
+    this.arms[1].add(this.wokPan);
+
+    this.rollingPin = new THREE.Group();
+    const pinBody = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.66, 10), rollingPinWood);
+    pinBody.position.y = 0.53;
+    const pinTopHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 8), rollingPinHandle);
+    pinTopHandle.position.y = 0.95;
+    const pinBottomHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 8), rollingPinHandle);
+    pinBottomHandle.position.y = 0.11;
+    this.rollingPin.add(pinBody, pinTopHandle, pinBottomHandle);
+    this.arms[1].add(this.rollingPin);
+    this.weaponMeshes = { spoon: this.spoon, wok: this.wokPan, rollingPin: this.rollingPin };
+    for (const weapon of Object.values(this.weaponMeshes)) {
+      weapon.position.copy(this.spoonHome);
+      weapon.traverse((object) => {
+        if (object.isMesh) object.castShadow = true;
+      });
+    }
+
     this.body.traverse((object) => {
       if (object.isMesh) object.receiveShadow = true;
     });
@@ -156,6 +233,36 @@ export class Player {
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = 0.018;
     this.group.add(this.shadow);
+  }
+
+  setAppearance({ skin = "jute", outfit = "kurta" } = {}) {
+    const selectedSkin = PLAYER_SKINS.find((option) => option.id === skin) || PLAYER_SKINS[0];
+    const selectedOutfit = PLAYER_OUTFITS.find((option) => option.id === outfit) || PLAYER_OUTFITS[0];
+    this.cardboard.color.set(selectedSkin.color);
+    this.lightCardboard.color.set(selectedSkin.light);
+    this.darkCardboard.color.set(selectedSkin.dark);
+    this.outfitMaterial.color.set(selectedOutfit.color);
+    this.outfitTrim.color.set(selectedOutfit.trim);
+    this.outfitMeshes.tunic.scale.x = selectedOutfit.width / 0.55;
+    this.outfitMeshes.trim.scale.x = selectedOutfit.width / 0.55;
+    this.appearance = { skin: selectedSkin.id, outfit: selectedOutfit.id };
+  }
+
+  setWeapon(weaponId) {
+    const weapon = PLAYER_WEAPONS.find((option) => option.id === weaponId) || PLAYER_WEAPONS[0];
+    if (this.spoonFlight) this.resetSpoon();
+    this.weaponId = weapon.id;
+    this.weapon = weapon;
+    for (const [id, model] of Object.entries(this.weaponMeshes)) {
+      model.visible = id === weapon.id;
+    }
+    return weapon;
+  }
+
+  cycleWeapon() {
+    const currentIndex = PLAYER_WEAPONS.findIndex((weapon) => weapon.id === this.weaponId);
+    const next = PLAYER_WEAPONS[(currentIndex + 1) % PLAYER_WEAPONS.length];
+    return this.setWeapon(next.id);
   }
 
   update(delta, movement, cameraAngle) {
@@ -171,11 +278,13 @@ export class Player {
     this.actionTimer = Math.max(0, this.actionTimer - delta);
     this.knockbackTimer = Math.max(0, this.knockbackTimer - delta);
     this.staggerTimer = Math.max(0, this.staggerTimer - delta);
+    const dancing = this.action === "dance" && this.actionTimer > 0;
+    const input = dancing ? { ...movement, x: 0, z: 0, sprint: false } : movement;
     const forward = new THREE.Vector3(Math.sin(cameraAngle), 0, Math.cos(cameraAngle));
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
-    const targetVelocity = forward.multiplyScalar(movement.z).addScaledVector(right, movement.x);
+    const targetVelocity = forward.multiplyScalar(input.z).addScaledVector(right, input.x);
     if (targetVelocity.lengthSq() > 0) {
-      targetVelocity.normalize().multiplyScalar(this.speed * (movement.sprint ? 1.45 : 1));
+      targetVelocity.normalize().multiplyScalar(this.speed * (input.sprint ? 1.45 : 1));
     }
     if (this.staggerTimer > 0) {
       targetVelocity.multiplyScalar(1 - this.staggerTimer / 0.58);
@@ -195,7 +304,7 @@ export class Player {
     this.group.position.x = THREE.MathUtils.clamp(this.group.position.x, -39, 39);
     this.group.position.z = THREE.MathUtils.clamp(this.group.position.z, -39, 39);
     const moving = this.velocity.length() > 0.18;
-    this.walkTime += delta * (movement.sprint ? 14 : 9);
+    this.walkTime += delta * (input.sprint ? 14 : 9);
     const swing = moving ? Math.sin(this.walkTime) * 0.48 : 0;
     let leftLeg = swing;
     let rightLeg = -swing;
@@ -206,7 +315,7 @@ export class Player {
     let bodyTilt = moving ? Math.sin(this.walkTime) * 0.025 : 0;
     let fallTilt = this.staggerTimer > 0 ? 0.82 * (this.staggerTimer / 0.58) : 0;
     this.jumpHeight = this.jumpTimer > 0 ? Math.sin((0.72 - this.jumpTimer) / 0.72 * Math.PI) * 1.15 : 0;
-    const bodyBounce = this.jumpHeight + (moving ? Math.abs(Math.sin(this.walkTime * 2)) * 0.045 : 0);
+    let bodyBounce = this.jumpHeight + (moving ? Math.abs(Math.sin(this.walkTime * 2)) * 0.045 : 0);
     if (this.actionTimer > 0) {
       if (this.action === "punch") {
         const punchProgress = THREE.MathUtils.clamp(1 - this.actionTimer / 0.3, 0, 1);
@@ -221,6 +330,16 @@ export class Player {
         rightArm = -0.8;
       }
       if (this.action === "dodge") bodyTilt = Math.sin(this.actionTimer * 12) * 0.32;
+      if (this.action === "dance") {
+        const beat = this.walkTime * 4.2;
+        leftLeg = Math.sin(beat) * 0.48;
+        rightLeg = Math.sin(beat + Math.PI) * 0.48;
+        leftArm = Math.sin(beat + Math.PI / 2) * 1.05 - 0.35;
+        rightArm = Math.sin(beat - Math.PI / 2) * 1.05 - 0.35;
+        rightArmTwist = Math.sin(beat) * 0.28;
+        bodyTilt = Math.sin(beat * 0.5) * 0.2;
+        bodyBounce = Math.abs(Math.sin(beat)) * 0.14;
+      }
     }
     if (this.staggerTimer > 0) {
       leftArm = 0.8;
@@ -305,6 +424,12 @@ export class Player {
   }
 
   startAction(action) {
+    if (action === "dance") {
+      this.velocity.set(0, 0, 0);
+      this.action = action;
+      this.actionTimer = 4.2;
+      return action;
+    }
     if (action === "dodge") {
       this.dodgeDirection.copy(this.velocity);
       if (this.dodgeDirection.lengthSq() < 0.01) {

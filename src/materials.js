@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export function createCardboardMaterial(baseColor) {
+export function createCardboardMaterial(baseColor = "#fffaf0") {
   const canvas = document.createElement("canvas");
   canvas.width = 64;
   canvas.height = 64;
@@ -23,33 +23,75 @@ export function createCardboardMaterial(baseColor) {
   return new THREE.MeshStandardMaterial({ map: texture, color: 0xffffff, roughness: 0.96 });
 }
 
+export function createMarketBagLabelMaterial() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 420;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#f4c51e";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = "#c6322d";
+  context.lineWidth = 18;
+  context.strokeRect(9, 9, 494, 402);
+
+  context.fillStyle = "#25211d";
+  context.fillRect(18, 18, 476, 58);
+  context.fillStyle = "#fff5db";
+  context.font = "bold 30px 'Noto Sans Devanagari', sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("झोला मानव · बाज़ार स्पेशल", 256, 47, 456);
+
+  context.fillStyle = "#c6322d";
+  context.fillRect(18, 78, 476, 54);
+  context.fillStyle = "#fff4d5";
+  context.font = "bold 32px 'Noto Sans Devanagari', sans-serif";
+  context.fillText("भारत की पसंद", 256, 105);
+
+  context.fillStyle = "#c6322d";
+  context.font = "900 112px 'Noto Sans Devanagari', sans-serif";
+  context.fillText("झोला", 256, 238);
+  context.fillStyle = "#25211d";
+  context.font = "bold 50px 'Noto Sans Devanagari', sans-serif";
+  context.fillText("ताज़ा माल", 256, 300);
+
+  context.fillStyle = "#c6322d";
+  context.fillRect(18, 334, 476, 42);
+  context.fillStyle = "#fff4d5";
+  context.font = "bold 25px 'Noto Sans Devanagari', sans-serif";
+  context.fillText("इन्दौर · सब्ज़ी मंडी", 256, 355);
+  context.fillStyle = "#25211d";
+  context.font = "bold 22px 'Noto Sans Devanagari', sans-serif";
+  context.fillText("ताज़ा • मस्त • दमदार", 256, 392);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 2;
+  return new THREE.MeshStandardMaterial({
+    map: texture,
+    roughness: 0.82,
+    side: THREE.DoubleSide,
+  });
+}
+
 export function createJuteBagMaterial() {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 128;
   const context = canvas.getContext("2d");
-  context.fillStyle = "#b99a6d";
+  context.fillStyle = "#f4e3c5";
   context.fillRect(0, 0, 128, 128);
 
-  context.globalAlpha = 0.24;
+  context.globalAlpha = 0.18;
   for (let y = 0; y < 128; y += 4) {
-    context.fillStyle = y % 8 === 0 ? "#72583c" : "#f0d7a4";
+    context.fillStyle = y % 8 === 0 ? "#9d805c" : "#fff8e9";
     context.fillRect(0, y, 128, 1);
   }
   for (let x = 0; x < 128; x += 4) {
-    context.fillStyle = x % 8 === 0 ? "#745a3d" : "#f0d7a4";
+    context.fillStyle = x % 8 === 0 ? "#9d805c" : "#fff8e9";
     context.fillRect(x, 0, 1, 128);
   }
   context.globalAlpha = 1;
-  context.fillStyle = "#50704a";
-  context.font = "bold 22px serif";
-  context.fillText("झोला", 16, 59);
-  context.fillStyle = "#a74936";
-  context.font = "bold 17px serif";
-  context.fillText("सामान", 48, 91);
-  context.strokeStyle = "#50704a";
-  context.lineWidth = 3;
-  context.strokeRect(8, 24, 112, 78);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
